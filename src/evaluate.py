@@ -1,3 +1,4 @@
+"""Evaluation helpers: precision / recall / F1 (macro + weighted) + confusion matrix."""
 import json
 from pathlib import Path
 

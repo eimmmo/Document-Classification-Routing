@@ -1,3 +1,11 @@
+"""Unified inference interface (Malak -> Eman's score.py).
+
+    from src.predict import predict
+    label, confidence = predict("I want a refund for this charge")
+
+Default model path: models/baseline.joblib
+Can be overridden with the environment variable: DOC_ROUTER_MODEL
+"""
 import os
 from functools import lru_cache
 from pathlib import Path
@@ -23,8 +31,9 @@ def _load(path: str):
 
 
 def predict(text: str):
+    """Returns (label, confidence)."""
     if not isinstance(text, str) or not text.strip():
-        raise ValueError("Text is empty.")
+        raise ValueError("The text is empty.")
     pipe = _load(str(_model_path()))
     proba = pipe.predict_proba([text])[0]
     i = int(proba.argmax())
@@ -32,6 +41,7 @@ def predict(text: str):
 
 
 def predict_and_route(text: str) -> dict:
+    """Same output shape as the project document: type + confidence + route_to + action."""
     label, conf = predict(text)
     return route(label, conf)
 
