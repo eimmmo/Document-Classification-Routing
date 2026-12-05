@@ -1,9 +1,9 @@
 """Text preprocessing pipeline (Malak).
 
-الخطوات: lowercase -> إزالة الـ URLs والإيميلات والـ XXXX -> regex tokenization
--> إزالة الـ stop-words -> lemmatization (اختياري لو nltk + wordnet متاحين).
+Steps: lowercase -> remove URLs, emails and XXXX masks -> regex tokenization
+-> remove stop-words -> lemmatization (optional, only if nltk + wordnet are available).
 
-نفس الدالة بتتستخدم وقت التدريب ووقت الـ inference عشان مفيش اختلاف بينهم.
+The same function is used at training time and at inference time so they never differ.
 """
 import re
 from functools import lru_cache
@@ -22,19 +22,19 @@ MIN_TOKEN_LEN = 2
 
 @lru_cache(maxsize=1)
 def _get_lemmatizer():
-    """يرجّع WordNetLemmatizer لو متاح، وإلا None (من غير ما يوقّف الكود)."""
+    """Returns a WordNetLemmatizer if available, otherwise None (without stopping the code)."""
     try:
         from nltk.stem import WordNetLemmatizer
 
         lemmatizer = WordNetLemmatizer()
-        lemmatizer.lemmatize("tests")  # بيفشل لو wordnet مش منزّلة
+        lemmatizer.lemmatize("tests")  # fails if wordnet is not downloaded
         return lemmatizer
     except Exception:
         return None
 
 
 def tokenize(text: str) -> list:
-    """lowercase + regex tokenization (حروف إنجليزية بس)."""
+    """lowercase + regex tokenization (English letters only)."""
     text = str(text).lower()
     text = _URL_RE.sub(" ", text)
     text = _EMAIL_RE.sub(" ", text)
@@ -55,7 +55,7 @@ def lemmatize(tokens: list) -> list:
 
 
 def clean_text(text, lemmatize_tokens: bool = True) -> str:
-    """الدالة الرئيسية: نص خام -> نص نضيف (tokens مفصولة بمسافة)."""
+    """Main function: raw text -> clean text (tokens separated by a space)."""
     if text is None:
         return ""
     tokens = remove_stopwords(tokenize(text))
