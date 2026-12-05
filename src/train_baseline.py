@@ -1,12 +1,12 @@
 """Baseline training: TF-IDF / Bag-of-Words + Naive Bayes / Logistic Regression (Malak).
 
-الاستخدام:
-    python -m src.train_baseline                 # على data/train.csv و val.csv و test.csv
-    python -m src.train_baseline --demo          # بيانات وهمية للتجربة بس (مش للأرقام النهائية)
+Usage:
+    python -m src.train_baseline                 # uses data/train.csv, val.csv and test.csv
+    python -m src.train_baseline --demo          # synthetic data for a smoke test only (not for final numbers)
     python -m src.train_baseline --class-weight balanced --ngram-max 2
 
-القاعدة: المقارنة واختيار الموديل بتتم على الـ validation بس.
-الـ test بيتقيّم مرة واحدة بس على الموديل المختار (عشان منضبطش عليه).
+Rule: model comparison and selection use the validation set only.
+The test set is evaluated once, on the selected model (so we never tune on it).
 """
 import argparse
 import itertools
@@ -47,15 +47,15 @@ def load_split(path) -> pd.DataFrame:
 
 
 def make_demo_data(n_per_class: int = 60, seed: int = SEED):
-    """بيانات وهمية لـ 3 فئات، للتأكد إن الكود شغّال بس. مش بيانات حقيقية."""
+    """Synthetic data for 3 classes, only to check that the code runs. Not real data."""
     rng = np.random.default_rng(seed)
     vocab = {
         "Complaint": "refund charged unauthorized dispute fraud bank account fee billing error "
-                     "complaint unfair customer service denied".split(),
+                        "complaint unfair customer service denied".split(),
         "Contract": "agreement party shall governing law termination clause liability indemnify "
                     "warranty term effective confidential".split(),
         "Service Request": "laptop password reset access ticket install software vpn printer "
-                           "network request help support".split(),
+                            "network request help support".split(),
     }
     common = "the please with this that was for our your have been regarding".split()
 
@@ -73,10 +73,10 @@ def make_demo_data(n_per_class: int = 60, seed: int = SEED):
 
 # ---------------------------------------------------------------- model
 def build_pipeline(features="tfidf", clf="lr", ngram_max=2, class_weight=None,
-                   max_features=None, min_df=2) -> Pipeline:
+                    max_features=None, min_df=2) -> Pipeline:
     vec_cls = TfidfVectorizer if features == "tfidf" else CountVectorizer
     vec = vec_cls(
-        preprocessor=clean_text,   # نفس الـ preprocessing وقت الـ inference
+        preprocessor=clean_text,   # same preprocessing at inference time
         token_pattern=r"\S+",
         lowercase=False,
         ngram_range=(1, ngram_max),
@@ -87,7 +87,7 @@ def build_pipeline(features="tfidf", clf="lr", ngram_max=2, class_weight=None,
         model = MultinomialNB()
     else:
         model = LogisticRegression(max_iter=1000, class_weight=class_weight,
-                                   random_state=SEED)
+                                    random_state=SEED)
     return Pipeline([("vec", vec), ("clf", model)])
 
 
@@ -108,14 +108,14 @@ def _mlflow():
         import mlflow
         return mlflow
     except ImportError:
-        print("[warn] mlflow مش متسطّب، التسجيل اتخطّى.")
+        print("[warn] mlflow is not installed, logging skipped.")
         return None
 
 
 # ---------------------------------------------------------------- main
 def main(args):
     if args.demo:
-        print("[demo] بيانات وهمية: الأرقام دي ملهاش قيمة في التقرير.")
+        print("[demo] synthetic data: these numbers are meaningless for the report.")
         train, val, test = make_demo_data()
     else:
         train = load_split(DATA_DIR / "train.csv")
@@ -134,7 +134,7 @@ def main(args):
     for features, clf in grid:
         name = f"{features}+{clf}"
         pipe = build_pipeline(features, clf, args.ngram_max, args.class_weight,
-                              args.max_features, args.min_df)
+                                args.max_features, args.min_df)
         pipe.fit(train["text"], train["label"])
         m = compute_metrics(val["label"], pipe.predict(val["text"]), labels)
         print(f"\n== {name} (validation) ==\n{format_report(m)}")
@@ -151,14 +151,14 @@ def main(args):
                 mlflow.log_metrics({k: v for k, v in m.items()
                                     if isinstance(v, float)})
 
-    # اختيار الأفضل على الـ validation
+    # pick the best model on the validation set
     results.sort(key=lambda r: r[0], reverse=True)
     best_f1, best_name, best_pipe, _ = results[0]
-    print(f"\n>>> الأفضل على validation: {best_name} (macro F1={best_f1:.4f})")
+    print(f"\n>>> Best on validation: {best_name} (macro F1={best_f1:.4f})")
 
-    # تقييم الـ test مرة واحدة
+    # evaluate on the test set once
     test_m = compute_metrics(test["label"], best_pipe.predict(test["text"]), labels)
-    print(f"\n== {best_name} (TEST - مرة واحدة) ==\n{format_report(test_m)}")
+    print(f"\n== {best_name} (TEST - evaluated once) ==\n{format_report(test_m)}")
 
     tag = "demo_" if args.demo else ""
     save_metrics(test_m, REPORTS_DIR / f"{tag}baseline_test_metrics.json")
@@ -171,7 +171,7 @@ def main(args):
         MODEL_PATH.with_name("baseline_demo.joblib") if args.demo else MODEL_PATH)
     out.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump({"pipeline": best_pipe, "labels": labels, "name": best_name}, out)
-    print(f"\nالموديل اتحفظ في {out}")
+    print(f"\nModel saved to {out}")
 
     if mlflow:
         with mlflow.start_run(run_name=f"baseline-best-{best_name}"):
@@ -184,9 +184,9 @@ def main(args):
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser()
-    p.add_argument("--demo", action="store_true", help="بيانات وهمية للتجربة")
+    p.add_argument("--demo", action="store_true", help="synthetic data for a smoke test")
     p.add_argument("--features", nargs="+", default=["tfidf", "bow"],
-                   choices=["tfidf", "bow"])
+                    choices=["tfidf", "bow"])
     p.add_argument("--classifiers", nargs="+", default=["nb", "lr"], choices=["nb", "lr"])
     p.add_argument("--ngram-max", type=int, default=2, choices=[1, 2, 3])
     p.add_argument("--class-weight", default=None, choices=[None, "balanced"])
