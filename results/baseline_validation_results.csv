@@ -1,0 +1,5 @@
+experiment,features,classifier,ngram_max,class_weight,min_df,max_features,accuracy,macro_precision,macro_recall,macro_f1,weighted_precision,weighted_recall,weighted_f1,f1_Complaint,f1_Contract,f1_Service Request,selected
+tfidf+nb,tfidf,nb,2,,2,,0.9928,0.9953,0.9909,0.993,0.9929,0.9928,0.9928,0.9929,0.9861,1.0,True
+bow+nb,bow,nb,2,,2,,0.9928,0.9953,0.9909,0.993,0.9929,0.9928,0.9928,0.9929,0.9861,1.0,False
+bow+lr,bow,lr,2,,2,,0.9928,0.9953,0.9909,0.993,0.9929,0.9928,0.9928,0.9929,0.9861,1.0,False
+tfidf+lr,tfidf,lr,2,,2,,0.9892,0.993,0.9863,0.9895,0.9895,0.9892,0.9892,0.9894,0.979,1.0,False
