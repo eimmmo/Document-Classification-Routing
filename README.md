@@ -80,6 +80,14 @@ python -m src.eval_manual --csv data/manual_test.csv
 
 Experiments are tracked with MLflow (experiment `doc-router`). Run `mlflow ui` to browse them.
 
+
+## Experiment tracking
+
+Baseline models were compared with MLflow (experiment `doc-router`). TF-IDF with Logistic Regression scored best on the validation split. The differences are small (macro F1 from 0.993 to 0.9965) because the split is easy; see Known limitations.
+
+![MLflow runs](docs/mlflow_runs.png)
+![MLflow comparison](docs/mlflow_compare.png)
+
 ## Project structure
 
 ```
