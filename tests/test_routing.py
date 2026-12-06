@@ -48,3 +48,44 @@ def test_unknown_label_is_always_manual():
     r = route("Resume", 0.99, CONFIG)
     assert r["action"] == "manual"
     assert r["route_to"] == CONFIG["fallback_department"]
+
+def test_escalation_keyword_sends_to_escalation_with_high_priority():
+    r = route("Complaint", 0.90, CONFIG, text="This is urgent, please help")
+    assert r["route_to"] == "Escalation"
+    assert r["priority"] == "high"
+    assert r["base_route_to"] == "Customer Service"
+    assert r["escalation_keywords"] == ["urgent"]
+
+
+def test_escalation_is_case_insensitive_and_matches_word_start():
+    r = route("Service Request", 0.70, CONFIG, text="Possible FRAUDULENT login")
+    assert r["route_to"] == "Escalation"
+    assert r["escalation_keywords"] == ["fraud"]
+
+
+def test_escalation_needs_word_start():
+    r = route("Complaint", 0.90, CONFIG, text="The insurgent group was mentioned")
+    assert r["route_to"] == "Customer Service"
+    assert "priority" not in r
+
+
+def test_contract_is_never_escalated():
+    r = route("Contract", 0.90, CONFIG, text="The attorney fees clause applies in case of fraud")
+    assert r["route_to"] == "Legal"
+    assert "priority" not in r
+
+
+def test_no_text_keeps_standard_four_fields():
+    r = route("Complaint", 0.90, CONFIG)
+    assert set(r) == {"document_type", "confidence", "route_to", "action"}
+
+
+def test_text_without_keywords_keeps_standard_four_fields():
+    r = route("Complaint", 0.90, CONFIG, text="I was charged a late fee")
+    assert set(r) == {"document_type", "confidence", "route_to", "action"}
+
+
+def test_escalation_does_not_change_action():
+    r = route("Complaint", 0.40, CONFIG, text="urgent")
+    assert r["action"] == "manual"
+    assert r["route_to"] == "Escalation"
