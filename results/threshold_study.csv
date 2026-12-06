@@ -1,0 +1,15 @@
+set,auto_threshold,auto_routed_%,wrong_in_auto,auto_accuracy_%,left_for_person_%
+validation,0.5,98.6,1,99.6,1.4
+validation,0.6,97.1,0,100.0,2.9
+validation,0.7,92.1,0,100.0,7.9
+validation,0.8,76.0,0,100.0,24.0
+validation,0.85,61.3,0,100.0,38.7
+validation,0.9,39.1,0,100.0,60.9
+validation,0.95,10.0,0,100.0,90.0
+manual,0.5,76.7,6,73.9,23.3
+manual,0.6,63.3,4,78.9,36.7
+manual,0.7,53.3,2,87.5,46.7
+manual,0.8,36.7,0,100.0,63.3
+manual,0.85,26.7,0,100.0,73.3
+manual,0.9,10.0,0,100.0,90.0
+manual,0.95,0.0,0,,100.0
