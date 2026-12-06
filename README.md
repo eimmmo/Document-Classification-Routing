@@ -28,6 +28,8 @@ The routing rules live in `configs/routing.yaml`:
 | 0.60 to 0.85      | Needs review   |
 | Below 0.60        | Manual review  |
 
+![Architecture](docs/architecture.png)
+
 **Escalation:** a Complaint or Service Request that contains one of the keywords `urgent`, `lawsuit`, `attorney`, `fraud` is marked high priority and sent to the Escalation department. Contracts are excluded because real contracts use these words in ordinary clauses.
 
 ## Data
