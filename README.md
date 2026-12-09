@@ -410,12 +410,9 @@ Additional project materials are available in the `docs/` directory.
 **Domain:** Natural Language Processing (NLP)  
 **Objective:** Automated Document Classification and Intelligent Department Routing
 
-Team Members
+## Team Members
 
-Rawan: Data Sources, Evaluation & Error Analysis
-
-Eman: Routing Layer, MLOps & System Architecture
-
-Malak: Classical NLP Baseline & Demo Interface
-
-Yassmeen: Data Integration & DistilBERT Model Development
+- **Rawan:** Data Sources, Evaluation & Error Analysis
+- **Eman:** Routing Layer, MLOps & System Architecture
+- **Malak:** Classical NLP Baseline & Demo Interface
+- **Yassmeen:** Data Integration & DistilBERT Model Development
