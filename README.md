@@ -410,7 +410,6 @@ Additional project materials are available in the `docs/` directory.
 **Domain:** Natural Language Processing (NLP)  
 **Objective:** Automated Document Classification and Intelligent Department Routing
 
-
 ## Team Members
 
 - **Rawan:** Data Sources, Evaluation & Error Analysis
