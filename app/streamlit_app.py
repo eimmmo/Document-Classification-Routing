@@ -26,7 +26,8 @@ def ensure_wordnet() -> bool:
 
 WORDNET_OK = ensure_wordnet()
 
-from src.predict import _load, _model_path, predict  # noqa: E402
+from src.pdf_utils import extract_pdf_text  # noqa: E402
+from src.predict import BASELINE, DISTILBERT, MODELS, distilbert_available, predict_long  # noqa: E402
 from src.routing import load_config, route  # noqa: E402
 
 ACTION_STYLE = {
@@ -60,38 +61,33 @@ div[data-testid="stMetricLabel"] {opacity: 0.7;}
 </style>
 """
 
+MAX_WORDS = 20000
+
 SAMPLES = {
     "Contract": (
-        "The landlord agrees to grant access to the residential property for the period of "
-        "time set out in the lease agreement. The tenant agrees to maintain the property in "
-        "good condition and to pay all bills related to utilities. Each party needs to give "
-        "thirty days notice in writing before ending the agreement."
+        "This Agreement shall be governed by and construed in accordance with the laws of "
+        "the State of New York. Either party may terminate this Agreement upon thirty days "
+        "prior written notice to the other party. The Licensee shall not assign or transfer "
+        "any rights under this Agreement without the prior written consent of the Licensor."
     ),
     "Complaint": (
-        "I have paid the bank earlier than the due date but received a late payment fee "
-        "anyway. I contacted the customer support and showed them the payment proof but they "
-        "cannot explain me why the payment wasn't registered on time and don't want to "
-        "remove the additional charge."
+        "I am writing to dispute an incorrect charge on my credit card account. I notified "
+        "the bank several times and sent proof of the error, but the charge is still on my "
+        "statement and I keep receiving late fee notices. Nobody has been able to explain "
+        "why this was not corrected."
     ),
     "Service Request": (
-        "I have forgotten my company portal password. Despite attempting to reissue a "
-        "password reset link, I am not receiving any email (neither in my inbox or spam), so "
-        "I need my account to be reactivated at the very latest today as I am unable to "
-        "access work files."
+        "Looking into API integration services and project management tools. Would "
+        "appreciate detailed documentation to integrate the API with project management "
+        "tools. Interested in learning about available endpoints, request formats, and "
+        "authentication methods. Also, would be very helpful to receive code examples and "
+        "SDKs for popular programming languages. This information will assist us in better "
+        "leveraging the API to enhance our project management."
     ),
 }
 
-
 def set_sample(name: str) -> None:
     st.session_state["doc_text"] = SAMPLES[name]
-
-
-def class_probabilities(text: str) -> dict:
-    """Probability of every class, highest first."""
-    pipe = _load(str(_model_path()))
-    proba = pipe.predict_proba([text])[0]
-    ranked = sorted(zip(pipe.classes_, proba), key=lambda x: x[1], reverse=True)
-    return {str(label): float(p) for label, p in ranked}
 
 
 st.set_page_config(page_title="Document Router", page_icon="📄")
@@ -104,7 +100,21 @@ with st.sidebar:
         "Classifies an English document (Complaint, Contract or Service Request) "
         "and suggests the department that should receive it."
     )
-    st.markdown("**Pipeline:** text cleaning, TF-IDF features, Logistic Regression, routing rules.")
+    available = [DISTILBERT, BASELINE] if distilbert_available() else [BASELINE]
+    model_choice = st.selectbox(
+        "Model", available, format_func=lambda k: MODELS[k],
+        help="DistilBERT is the main model. The baseline is faster and lighter.",
+    )
+    if DISTILBERT not in available:
+        st.caption("DistilBERT needs torch and transformers, which are not installed here, "
+                    "so the baseline is used.")
+    st.markdown(
+        "**Pipeline:** "
+        + ("text cleaning, DistilBERT, " if model_choice == DISTILBERT
+        else "text cleaning, TF-IDF features, Logistic Regression, ")
+        + "routing rules. Long documents are split into chunks of about 60 words, each chunk "
+        "is classified, and the type is decided by majority vote."
+    )
 
     st.subheader("Routing")
     st.table(pd.DataFrame(
@@ -132,7 +142,7 @@ with st.sidebar:
     )
 
 st.title("📄 Document Classification & Routing")
-st.caption("Paste an English document or upload a .txt file to get its type and suggested department.")
+st.caption("Paste an English document or upload a .txt or .pdf file to get its type and suggested department.")
 
 if not WORDNET_OK:
     st.warning("WordNet could not be loaded, so lemmatization is off and results may differ from training.")
@@ -142,15 +152,23 @@ cols = st.columns(len(SAMPLES))
 for col, name in zip(cols, SAMPLES):
     col.button(name, on_click=set_sample, args=(name,), use_container_width=True)
 
-tab_text, tab_file = st.tabs(["Paste text", "Upload .txt file"])
+tab_text, tab_file = st.tabs(["Paste text", "Upload .txt or .pdf file"])
 text = ""
 with tab_text:
     text = st.text_area("Document text", height=220, key="doc_text")
 with tab_file:
-    up = st.file_uploader("Text file", type=["txt"])
+    up = st.file_uploader("Text or PDF file", type=["txt", "pdf"])
     if up is not None:
-        text = up.read().decode("utf-8", errors="ignore")
-        st.text_area("Content", text, height=180, disabled=True)
+        try:
+            if up.name.lower().endswith(".pdf"):
+                text, n_pages = extract_pdf_text(up)
+                st.success(f"Read {n_pages} page(s), {len(text.split()):,} words.")
+            else:
+                text = up.read().decode("utf-8", errors="ignore")
+            with st.expander("Extracted text"):
+                st.text_area("Content", text[:5000], height=180, disabled=True)
+        except ValueError as e:
+            st.error(str(e))
 
 st.markdown('<div class="step">Step 2 · Classify</div>', unsafe_allow_html=True)
 if st.button("Classify document", type="primary", use_container_width=True):
@@ -160,9 +178,27 @@ if st.button("Classify document", type="primary", use_container_width=True):
     else:
         if n_words < 10:
             st.info("The text is shorter than 10 words, so the result may be inaccurate.")
+        if n_words > MAX_WORDS:
+            text = " ".join(text.split()[:MAX_WORDS])
+            st.info(f"The document is very long, so only the first {MAX_WORDS:,} words are used.")
         try:
-            label, conf = predict(text)
+            used = model_choice
+            try:
+                with st.spinner("Running the model (the first run loads it and can take a minute)..."):
+                    res = predict_long(text, model=used)
+            except Exception as e:
+                if used != DISTILBERT:
+                    raise
+                st.warning(f"DistilBERT could not run ({e}). The baseline model was used instead.")
+                used = BASELINE
+                res = predict_long(text, model=used)
+            label, conf = res["label"], res["confidence"]
+            n_chunks = len(res["chunks"])
             result = route(label, conf, config, text=text)
+            result["model"] = MODELS[used]
+            if n_chunks > 1:
+                result["n_chunks"] = n_chunks
+                result["agreement"] = round(res["agreement"], 4)
             title, kind, explanation = ACTION_STYLE[result["action"]]
             st.markdown('<div class="step">Result</div>', unsafe_allow_html=True)
             getattr(st, kind)(f"**{title}**: {explanation}")
@@ -177,7 +213,7 @@ if st.button("Classify document", type="primary", use_container_width=True):
             c3.metric("Send to", result["route_to"])
             st.progress(min(max(result["confidence"], 0.0), 1.0))
 
-            probs = class_probabilities(text)
+            probs = dict(sorted(res["mean_probabilities"].items(), key=lambda x: x[1], reverse=True))
             st.markdown("**How sure is the model about each type?**")
             st.bar_chart(pd.Series(probs, name="Probability"), color="#4C78A8", horizontal=True)
             if result["action"] != "auto_route":
@@ -185,7 +221,28 @@ if st.button("Classify document", type="primary", use_container_width=True):
                 if second:
                     st.info(f"Second most likely type: **{second[0]}** ({second[1]:.0%}). Worth checking if the first answer looks wrong.")
 
-            st.caption("Source: Local model")
+            if n_chunks > 1:
+                votes = ", ".join(f"{k} {v}" for k, v in res["votes"].items() if v)
+                st.markdown(f"**Chunks:** the document was split into {n_chunks} chunks. Votes: {votes}.")
+                if res["agreement"] < 1:
+                    st.warning(
+                        f"The chunks do not all agree ({res['agreement']:.0%} voted {label}), "
+                        "so the confidence is lower. The document may mix several types."
+                    )
+                with st.expander("See every chunk"):
+                    st.dataframe(
+                        pd.DataFrame({
+                            "Chunk": range(1, n_chunks + 1),
+                            "Words": [len(c["text"].split()) for c in res["chunks"]],
+                            "Type": [c["label"] for c in res["chunks"]],
+                            "Confidence": [f"{c['confidence']:.0%}" for c in res["chunks"]],
+                            "Starts with": [c["text"][:80] + "..." for c in res["chunks"]],
+                        }),
+                        hide_index=True,
+                        use_container_width=True,
+                    )
+
+            st.caption(f"Model: {MODELS[used]}")
             with st.expander("JSON"):
                 st.json(result)
         except FileNotFoundError as e:
