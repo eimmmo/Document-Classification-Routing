@@ -6,7 +6,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 ALLOWED_LABELS = {"Complaint", "Contract", "Service Request"}
 KEEP_COLUMNS = ["text", "label", "source"]
-MIN_WORDS, MAX_WORDS = 40, 250
+MIN_WORDS, MAX_WORDS = 30, 250
 TRUNCATE_TO = 70
 
 

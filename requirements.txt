@@ -1,4 +1,11 @@
-pandas==2.2.3
+pandas==2.3.3
 pyyaml
 pytest
 mlflow
+scikit-learn
+joblib
+matplotlib
+streamlit
+requests
+nltk
+pypdf

@@ -1,183 +1,231 @@
 # Document Classification & Routing System (Doc-Router)
 
-An NLP-based system that automatically classifies incoming documents and recommends the appropriate department for handling them.
+An NLP-based system that automatically classifies incoming English documents into three categories: **Complaint, Contract, and Service Request**, and recommends the appropriate department for handling each document.
 
-The system analyzes document text, predicts its document type, estimates the prediction confidence, and suggests whether the document can be automatically routed or requires human review.
+The system combines classical Machine Learning and Transformer-based NLP models with confidence-based routing rules to automate document handling while keeping uncertain predictions under human supervision.
+
+**Live Demo:** [Doc-Router on Streamlit](https://doc-router.streamlit.app/)
+
+**Hugging Face Model:** [Fine-tuned DistilBERT Model](https://huggingface.co/yasmynaltrby/distilbert-document-routing)
+
+---
 
 ## Project Overview
 
-Doc-Router is designed to simplify document management by automating document classification and routing.
+Doc-Router simplifies document management by identifying document types, estimating prediction confidence, and directing documents to the appropriate departments.
 
-It supports three main document categories:
+### Project Infographic
+
+The following infographic presents an overview of the project, its main components, and its functionality.
+
+![Doc-Router Infographic](assets/Document%20Classification%20%26%20Routing%20-%20Infographic%20-%20slide%201%20%281%29.png)
+
+## How It Works
+
+The system follows a multi-stage document processing and classification pipeline:
+
+```text
+Incoming Document
+       |
+       v
+Text Extraction
+(Pasted Text / TXT / PDF)
+       |
+       v
+Text Chunking
+(Approximately 60 words)
+       |
+       v
+Document Classification
+(DistilBERT or TF-IDF + Naive Bayes)
+       |
+       v
+Majority Voting
+(Label + Confidence + Agreement)
+       |
+       v
+Routing Rules
+       |
+       v
+Department + Recommended Action
+```
+
+### System Architecture
+
+The architecture diagram illustrates the document processing workflow, classification, confidence-based routing, and escalation mechanism.
+
+![System Architecture](docs/architecture.png)
+
+### Document Processing
+
+The system accepts pasted text, `.txt`, and `.pdf` documents.
+
+1. **Text Extraction:** PDF text is extracted using `src/pdf_utils.py`.
+2. **Text Chunking:** Documents are divided into chunks of approximately 60 words using `src/chunking.py`.
+3. **Classification:** Each chunk is independently classified using the selected model.
+4. **Majority Voting:** The final document category is determined by the majority of chunk predictions.
+5. **Confidence Calculation:** The confidence score is calculated as the average probability of the winning class across all chunks.
+6. **Agreement:** Measures the proportion of chunks that voted for the winning category.
+7. **Intelligent Routing:** The routing layer recommends the destination department and appropriate action.
+
+Very short final chunks are merged into the previous chunk.
+
+When chunks disagree, confidence may decrease, and the document can be flagged for human review.
+
+**PDF Limitation:** Scanned PDFs containing only images are not currently supported because OCR is not implemented.
+
+## Document Categories & Department Routing
 
 | Document Type | Target Department | Data Source |
 |---|---|---|
 | Complaint | Customer Service | CFPB Consumer Complaints |
 | Contract | Legal | CUAD |
-| Service Request | IT / Operations | [Customer Support Tickets](https://huggingface.co/datasets/Tobi-Bueck/customer-support-tickets) |
+| Service Request | IT / Operations | Customer Support Tickets |
 
-## Project Visual Overview
+## Confidence-Based Routing
 
-The following infographic illustrates the Doc-Router system, its workflow, and main functionalities.
+Routing rules are configurable and stored in `configs/routing.yaml`.
 
-![Doc-Router Infographic](assets/Document%20Classification%20%26%20Routing%20-%20Infographic%20-%20slide%201%20%281%29.png)
+| Confidence Score | Action | Description |
+|---|---|---|
+| 0.85 or above | `route_auto` | Automatically route the document |
+| 0.60 to below 0.85 | `review_needed` | Send for human review |
+| Below 0.60 | `manual` | Require manual classification and routing |
 
-## Key Features
+For every document, the system returns:
 
-- **Document Classification:** Identifies whether an incoming document is a Complaint, Contract, or Service Request.
-- **Confidence Scoring:** Provides a confidence score for each prediction.
-- **Intelligent Routing:** Recommends the department responsible for handling the document.
-- **Confidence-Based Decisions:** Determines whether a document can be automatically routed or requires human intervention.
-- **Two NLP Approaches:** Implements both a classical machine learning baseline and a fine-tuned Transformer model.
+- `document_type`: Predicted document category.
+- `confidence`: Confidence score of the prediction.
+- `route_to`: Recommended destination department.
+- `action`: Recommended routing decision.
 
-## System Output
+### Escalation Rules
 
-For each incoming document, the system returns:
+A Complaint or Service Request containing any of the following keywords is marked as high priority and sent to the Escalation department:
 
-| Field | Description |
-|---|---|
-| `document_type` | Predicted document category |
-| `confidence` | Model confidence score |
-| `route_to` | Recommended destination department |
-| `action` | Recommended routing action |
+- `urgent`
+- `lawsuit`
+- `attorney`
+- `fraud`
 
-### Routing Actions
-
-The system uses configurable confidence thresholds stored in the `configs/` directory.
-
-- `route_auto`: High-confidence predictions that can be automatically routed.
-- `review_needed`: Medium-confidence predictions that require human review.
-- `manual`: Low-confidence predictions that require manual classification and routing.
+Contracts are excluded because these terms may naturally appear in contract clauses.
 
 ## Dataset
 
-The final dataset (Version 2) contains **1,873 documents** across three categories.
+The final dataset (Version 2) contains **1,873 documents** collected from three public sources.
 
 ### Dataset Distribution
 
-The data was split using stratified sampling with a random seed of 42.
+| Document Category | Number of Documents | Data Source |
+|---|---:|---|
+| Complaint | 949 | CFPB |
+| Contract | 486 | CUAD |
+| Service Request | 438 | Customer Support Tickets |
+| **Total** | **1,873** | |
 
-| Dataset | Number of Documents |
-|---|---:|
-| Training | 1,311 |
-| Validation | 281 |
-| Test | 281 |
-| **Total** | **1,873** |
+The dataset was divided using stratified sampling with a random seed of 42.
 
-The split follows a 70/15/15 ratio.
+| Dataset Split | Documents | Percentage |
+|---|---:|---:|
+| Training | 1,311 | 70% |
+| Validation | 281 | 15% |
+| Test | 281 | 15% |
+| **Total** | **1,873** | **100%** |
+
+The splits were checked to ensure there was no overlap.
 
 ### Manual Test Set
 
-A separate manual test set contains 30 team-written examples:
+A separate manual test set contains 30 English examples written by the team:
 
-- 10 Complaints
-- 10 Contracts
-- 10 Service Requests
+- 10 Complaints.
+- 10 Contracts.
+- 10 Service Requests.
 
-These examples were not used for model training.
-
-**Important Evaluation Note:**
-
-During Version 1 evaluation, both models achieved very high test scores but performed less effectively on the manual test set, particularly on Service Requests.
-
-Error analysis revealed that the Service Request training data covered a relatively narrow range of topics.
-
-To address this issue, the team expanded and improved the Service Request data and retrained both models using the same settings.
-
-Version 2 showed a clear improvement in manual evaluation. However, the manual test set is relatively small, and its examples were written after analyzing Version 1 errors. Therefore, these results should be interpreted as evidence of improvement rather than independent proof of generalization.
+These examples were not used for model training or tuning and were kept separate for evaluation.
 
 ## Models
 
-Two approaches were implemented and evaluated.
+Two NLP approaches were implemented and evaluated.
 
 ### 1. TF-IDF + Naive Bayes (Baseline)
 
-A classical NLP and machine learning approach.
+A classical Machine Learning approach used as a lightweight baseline.
 
 - **TF-IDF:** Converts text into numerical feature vectors based on word importance.
 - **Naive Bayes:** Uses probabilistic classification to predict the document category.
 
-This model provides a lightweight and efficient baseline for comparison.
+This model provides an efficient benchmark for comparison with Transformer-based approaches.
 
 ### 2. DistilBERT
 
-A Transformer-based language model fine-tuned for document classification.
+A Transformer-based language model fine-tuned specifically for document classification.
 
 - **Pretrained Model:** `distilbert-base-uncased`
-- **Framework:** Hugging Face Transformers
+- **Framework:** PyTorch and Hugging Face Transformers.
 - **Fine-tuning:** Performed using the training dataset.
 - **Maximum Input Length:** 128 tokens.
+- **Model Weights:** Hosted on Hugging Face.
 
-The trained model is available on Hugging Face:
+[Access the Fine-Tuned DistilBERT Model](https://huggingface.co/yasmynaltrby/distilbert-document-routing)
 
-[DistilBERT – Document Routing Model](https://huggingface.co/yasmynaltrby/distilbert-document-routing)
+### Model Selection
 
-## Model Evaluation
+The Streamlit application allows users to select the classification model through the sidebar.
 
-The following table presents the Version 2 evaluation results.
+DistilBERT is used when the required dependencies are installed and the model loads successfully. Otherwise, the application can fall back to the classical baseline.
 
-| Model | Test Accuracy | Test Macro F1 | Manual Accuracy | Manual Macro F1 | Model Size |
-|---|---:|---:|---:|---:|---:|
-| TF-IDF + Naive Bayes | 0.993 | 0.993 | 0.933 | 0.933 | 0.45 MB |
-| DistilBERT | 0.996 | 0.997 | 0.900 | 0.898 | 267.8 MB |
+## Model Evaluation & Results
+
+Both models were evaluated using the held-out test set and a separate manual test set.
+
+The following results represent the final Version 2 evaluation.
+
+| Evaluation Metric | TF-IDF + Naive Bayes | DistilBERT |
+|---|---:|---:|
+| Test Accuracy | 0.993 | 0.996 |
+| Test Macro F1 | 0.993 | 0.997 |
+| Manual Test Accuracy | 0.933 | 0.900 |
+| Manual Test Macro F1 | 0.933 | 0.898 |
+| Model Size | 0.45 MB | 267.8 MB |
 
 ### Results Analysis
 
 - Both models achieved excellent performance on the held-out test set.
 - DistilBERT achieved slightly higher test accuracy and macro F1.
-- TF-IDF + Naive Bayes achieved better results on the manual test set while maintaining a significantly smaller model size.
-- The baseline is more lightweight, whereas DistilBERT provides a Transformer-based approach to understanding document text.
+- TF-IDF + Naive Bayes performed better on the manual test set while maintaining a significantly smaller model size.
+- DistilBERT provides a Transformer-based alternative, while the baseline offers a lightweight solution.
 
-The manual test set contains only 30 examples, meaning each prediction changes accuracy by approximately 3.33 percentage points. Its results should therefore be interpreted cautiously.
+### Error Analysis & Dataset Improvement
 
-## Model Usage
+In Version 1, both models achieved very high test scores but performed less effectively on the manual test set, particularly on Service Requests.
 
-You can use the fine-tuned DistilBERT model directly through the Hugging Face Transformers pipeline.
+Error analysis revealed that the Service Request training data covered a relatively narrow range of topics.
 
-```python
-from transformers import pipeline
+To address this issue, the team expanded and improved the Service Request dataset and retrained both models using the same settings.
 
-classifier = pipeline(
-    "text-classification",
-    model="yasmynaltrby/distilbert-document-routing"
-)
+Version 2 showed a clear improvement in manual evaluation.
 
-result = classifier(
-    "I have forgotten my password and the reset link has expired."
-)
+**Evaluation Note:** The manual test set contains only 30 examples, meaning each prediction changes accuracy by approximately 3.33 percentage points. Additionally, the Version 2 manual examples were written after analyzing Version 1 errors. Therefore, these results indicate improvement but should not be considered independent proof of generalization.
 
-print(result)
-```
+## Known Limitations
 
-**Input Considerations:**
-
-- The models were trained on documents containing approximately 30–70 words.
-- The maximum input length for DistilBERT is 128 tokens.
+- Each document category is primarily represented by a single data source, which may cause models to learn source-specific writing patterns.
+- The held-out test split may be easier than real-world documents.
+- Service Requests may contain topics that are not sufficiently represented in the training data.
 - Very short inputs may produce lower confidence scores.
+- DistilBERT has a maximum input length of 128 tokens per chunk.
+- Scanned PDFs are not supported because OCR is not implemented.
 
-## Repository Structure
-
-```text
-doc-router/
-│
-├── api/                  # API serving code
-├── app/                  # Streamlit demo application
-├── configs/              # Routing thresholds and department mapping
-├── src/                  # Preprocessing, models, and routing logic
-├── notebooks/             # EDA, training, and evaluation notebooks
-├── tests/                 # Routing layer tests (pytest)
-├── data/                  # Local datasets (not tracked by Git)
-├── requirements.txt
-└── README.md
-```
+The system is designed as a decision-support tool rather than a complete replacement for human review.
 
 ## Installation & Setup
 
 ### 1. Clone the Repository
 
 ```bash
-git clone <repository-url>
-cd doc-router
+git clone https://github.com/eimmmo/Document-Classification-Routing.git
+cd Document-Classification-Routing
 ```
 
 ### 2. Create a Virtual Environment
@@ -204,11 +252,9 @@ pip install -r requirements.txt
 
 ### 4. Prepare the Dataset
 
-The dataset files are not included in the repository because the `data/` directory is excluded through `.gitignore`.
+The dataset files are shared through Google Drive and are not tracked by Git.
 
-The team shares the files through Google Drive.
-
-Download and place the following files inside the `data/` directory:
+Place the following files inside the local `data/` directory:
 
 ```text
 data/
@@ -218,7 +264,7 @@ data/
 └── manual_test.csv
 ```
 
-Each CSV file must contain the following columns:
+Each CSV file must contain:
 
 - `text`
 - `label`
@@ -230,70 +276,144 @@ The label names must match exactly:
 - `Contract`
 - `Service Request`
 
+### 5. Install DistilBERT Dependencies
+
+To enable the Transformer-based model:
+
+```bash
+pip install -r requirements-distilbert.txt
+```
+
+The model weights are downloaded from Hugging Face when the model is first loaded.
+
 ## Running the Application
 
-Launch the Streamlit demo:
+Launch the Streamlit demo locally:
 
 ```bash
 streamlit run app/streamlit_app.py
 ```
 
-## Running Tests
+## Training & Evaluation
 
-Run the routing layer tests using pytest:
+To retrain the baseline model:
 
 ```bash
-pytest
+python -m src.train_baseline
+```
+
+To evaluate the model on the manual test set:
+
+```bash
+python -m src.eval_manual --csv data/manual_test.csv
+```
+
+To run the project tests:
+
+```bash
+python -m pytest
 ```
 
 ## Experiment Tracking
 
-Experiments are tracked using **MLflow** under the experiment name:
+Experiments are tracked using **MLflow** under the experiment name `doc-router`.
 
-`doc-router`
+MLflow was used to compare baseline configurations and track their performance.
 
-Launch the MLflow interface:
+### MLflow Experiment Runs
+
+The following screenshot shows the recorded experiment runs and their evaluation metrics.
+
+![MLflow Runs](docs/mlflow_runs.png)
+
+### MLflow Model Comparison
+
+The comparison view illustrates the performance differences between the evaluated baseline configurations.
+
+![MLflow Model Comparison](docs/mlflow_compare.png)
+
+**Note:** The MLflow screenshots document earlier baseline experiments and should be interpreted as experiment history, not as a replacement for the final Version 2 evaluation results presented above.
+
+To launch the MLflow interface locally:
 
 ```bash
 mlflow ui
 ```
 
-Then open the local MLflow tracking interface in your browser.
+## Project Structure
+
+```text
+Document-Classification-Routing/
+│
+├── api/                 # API serving code
+├── app/                 # Streamlit demo application
+├── assets/              # Project infographic and visual assets
+├── configs/             # Routing thresholds and department mapping
+├── data/                # Local datasets (not tracked by Git)
+├── docs/                # Architecture, MLflow screenshots and reports
+├── models/              # Trained baseline model
+├── notebooks/           # EDA, DistilBERT training and evaluation
+├── results/             # Evaluation and error-analysis results
+├── src/                 # Preprocessing, models, chunking and routing
+├── tests/               # Unit tests
+│
+├── MODEL_LINK.md
+├── requirements.txt
+└── README.md
+```
+
+## Deployment
+
+The application is deployed on **Streamlit Community Cloud**.
+
+- **Platform:** Streamlit Community Cloud
+- **Branch:** `main`
+- **Entry Point:** `app/streamlit_app.py`
+- **Dependencies:** `app/requirements.txt`
+
+The baseline model is available as a lightweight fallback. DistilBERT requires additional PyTorch and Transformers dependencies and sufficient deployment resources.
+
+**Live Application:** [Open Doc-Router Demo](https://doc-router.streamlit.app/)
+
+## Future Work
+
+- **More Diverse Training Data:** Collect and generate more varied examples for all categories, especially Service Requests.
+- **Contract Language Diversity:** Include contracts written in plain and less formal language.
+- **Subcategory Classification:** Identify more specific types within Complaints, Contracts, and Service Requests.
+- **Instruction-Tuned LLMs:** Explore stronger language models using zero-shot or few-shot classification.
+- **OCR Integration:** Support scanned PDFs and image-based documents.
+- **Advanced Document Chunking:** Split long documents based on paragraphs and semantic sections instead of a fixed number of words.
+- **Improved Confidence Calibration:** Make confidence scores more reliable for real-world routing decisions.
 
 ## Team Contributions
 
 | Team Member | Responsibilities |
 |---|---|
-| Rawan | Data sources, evaluation, and error analysis |
-| Eman | Routing layer, MLOps, and system architecture |
-| Malak | Classical NLP baseline and demo interface |
-| Yassmeen | Data integration and DistilBERT model development |
+| Rawan | Data Sources, Evaluation & Error Analysis |
+| Eman | Routing Layer, MLOps & System Architecture |
+| Malak | Classical NLP Baseline & Demo Interface |
+| Yassmeen | Data Integration & DistilBERT Model Development |
 
-## Future Work
+## Project Documentation
 
-Potential improvements include:
+Additional project materials are available in the `docs/` directory.
 
-- Expanding the training dataset with more diverse examples across all document categories.
-- Including contracts written in plain and less formal language.
-- Introducing subclass classification within each document category.
-- Exploring stronger models, including instruction-tuned Large Language Models (LLMs).
-- Supporting long documents through text chunking and prediction aggregation using majority voting.
-- Improving the model's ability to handle short and ambiguous inputs.
-
-## Technologies Used
-
-- Python
-- Pandas & NumPy
-- Scikit-learn
-- PyTorch
-- Hugging Face Transformers
-- DistilBERT
-- Streamlit
-- MLflow
-- Pytest
+- [System Architecture](docs/architecture.png)
+- [MLflow Experiment Runs](docs/mlflow_runs.png)
+- [MLflow Model Comparison](docs/mlflow_compare.png)
+- Advanced NLP Model Report (to be linked after final upload).
+- Project Presentation (to be linked after final upload).
 
 ---
 
 **Project:** Document Classification & Routing System (Doc-Router)  
 **Domain:** Natural Language Processing (NLP)  
 **Objective:** Automated Document Classification and Intelligent Department Routing
+
+
+## Team Members
+
+- **Rawan:** Data Sources, Evaluation & Error Analysis
+- **Eman:** Routing Layer, MLOps & System Architecture
+- **Malak:** Classical NLP Baseline & Demo Interface
+- **Yassmeen:** Data Integration & DistilBERT Model Development

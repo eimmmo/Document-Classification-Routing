@@ -7,4 +7,18 @@ routes:
   Contract: Legal
   Service Request: IT / Operations
 
+# Documents containing one of these keywords are marked high priority and sent
+# to the escalation department. A keyword matches the start of a word, so
+# "fraud" also matches "fraudulent". Labels in exclude_labels are never escalated:
+# real contracts mention "attorney" or "fraud" in ordinary clauses.
+escalation:
+  department: Escalation
+  keywords:
+    - urgent
+    - lawsuit
+    - attorney
+    - fraud
+  exclude_labels:
+    - Contract
+
 fallback_department: Manual Review
