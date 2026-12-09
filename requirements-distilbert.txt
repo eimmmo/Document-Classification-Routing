@@ -1,0 +1,5 @@
+# Extra packages for the DistilBERT model (CPU only is enough).
+# Local:   pip install -r requirements-distilbert.txt
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+transformers

@@ -27,7 +27,7 @@ def ensure_wordnet() -> bool:
 WORDNET_OK = ensure_wordnet()
 
 from src.pdf_utils import extract_pdf_text  # noqa: E402
-from src.predict import predict_long  # noqa: E402
+from src.predict import BASELINE, DISTILBERT, MODELS, distilbert_available, predict_long  # noqa: E402
 from src.routing import load_config, route  # noqa: E402
 
 ACTION_STYLE = {
@@ -99,10 +99,20 @@ with st.sidebar:
         "Classifies an English document (Complaint, Contract or Service Request) "
         "and suggests the department that should receive it."
     )
+    available = [DISTILBERT, BASELINE] if distilbert_available() else [BASELINE]
+    model_choice = st.selectbox(
+        "Model", available, format_func=lambda k: MODELS[k],
+        help="DistilBERT is the main model. The baseline is faster and lighter.",
+    )
+    if DISTILBERT not in available:
+        st.caption("DistilBERT needs torch and transformers, which are not installed here, "
+                    "so the baseline is used.")
     st.markdown(
-        "**Pipeline:** text cleaning, TF-IDF features, Logistic Regression, routing rules. "
-        "Long documents are split into chunks of about 60 words, each chunk is classified, "
-        "and the type is decided by majority vote."
+        "**Pipeline:** "
+        + ("text cleaning, DistilBERT, " if model_choice == DISTILBERT
+        else "text cleaning, TF-IDF features, Logistic Regression, ")
+        + "routing rules. Long documents are split into chunks of about 60 words, each chunk "
+        "is classified, and the type is decided by majority vote."
     )
 
     st.subheader("Routing")
@@ -171,10 +181,20 @@ if st.button("Classify document", type="primary", use_container_width=True):
             text = " ".join(text.split()[:MAX_WORDS])
             st.info(f"The document is very long, so only the first {MAX_WORDS:,} words are used.")
         try:
-            res = predict_long(text)
+            used = model_choice
+            try:
+                with st.spinner("Running the model (the first run loads it and can take a minute)..."):
+                    res = predict_long(text, model=used)
+            except Exception as e:
+                if used != DISTILBERT:
+                    raise
+                st.warning(f"DistilBERT could not run ({e}). The baseline model was used instead.")
+                used = BASELINE
+                res = predict_long(text, model=used)
             label, conf = res["label"], res["confidence"]
             n_chunks = len(res["chunks"])
             result = route(label, conf, config, text=text)
+            result["model"] = MODELS[used]
             if n_chunks > 1:
                 result["n_chunks"] = n_chunks
                 result["agreement"] = round(res["agreement"], 4)
@@ -221,7 +241,7 @@ if st.button("Classify document", type="primary", use_container_width=True):
                         use_container_width=True,
                     )
 
-            st.caption("Source: Local model")
+            st.caption(f"Model: {MODELS[used]}")
             with st.expander("JSON"):
                 st.json(result)
         except FileNotFoundError as e:
