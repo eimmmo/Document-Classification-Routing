@@ -65,25 +65,26 @@ MAX_WORDS = 20000
 
 SAMPLES = {
     "Contract": (
-        "The landlord agrees to grant access to the residential property for the period of "
-        "time set out in the lease agreement. The tenant agrees to maintain the property in "
-        "good condition and to pay all bills related to utilities. Each party needs to give "
-        "thirty days notice in writing before ending the agreement."
+        "This Agreement shall be governed by and construed in accordance with the laws of "
+        "the State of New York. Either party may terminate this Agreement upon thirty days "
+        "prior written notice to the other party. The Licensee shall not assign or transfer "
+        "any rights under this Agreement without the prior written consent of the Licensor."
     ),
     "Complaint": (
-        "I have paid the bank earlier than the due date but received a late payment fee "
-        "anyway. I contacted the customer support and showed them the payment proof but they "
-        "cannot explain me why the payment wasn't registered on time and don't want to "
-        "remove the additional charge."
+        "I am writing to dispute an incorrect charge on my credit card account. I notified "
+        "the bank several times and sent proof of the error, but the charge is still on my "
+        "statement and I keep receiving late fee notices. Nobody has been able to explain "
+        "why this was not corrected."
     ),
     "Service Request": (
-        "I have forgotten my company portal password. Despite attempting to reissue a "
-        "password reset link, I am not receiving any email (neither in my inbox or spam), so "
-        "I need my account to be reactivated at the very latest today as I am unable to "
-        "access work files."
+        "Looking into API integration services and project management tools. Would "
+        "appreciate detailed documentation to integrate the API with project management "
+        "tools. Interested in learning about available endpoints, request formats, and "
+        "authentication methods. Also, would be very helpful to receive code examples and "
+        "SDKs for popular programming languages. This information will assist us in better "
+        "leveraging the API to enhance our project management."
     ),
 }
-
 
 def set_sample(name: str) -> None:
     st.session_state["doc_text"] = SAMPLES[name]
