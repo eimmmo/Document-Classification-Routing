@@ -16,6 +16,12 @@ It supports three main document categories:
 | Contract | Legal | CUAD |
 | Service Request | IT / Operations | [Customer Support Tickets](https://huggingface.co/datasets/Tobi-Bueck/customer-support-tickets) |
 
+## Project Visual Overview
+
+The following infographic illustrates the Doc-Router system, its workflow, and main functionalities.
+
+![Doc-Router Infographic](assets/Document%20Classification%20%26%20Routing%20-%20Infographic%20-%20slide%201%20%281%29.png)
+
 ## Key Features
 
 - **Document Classification:** Identifies whether an incoming document is a Complaint, Contract, or Service Request.
