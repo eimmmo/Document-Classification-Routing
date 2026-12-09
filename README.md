@@ -1,4 +1,4 @@
-ocument Classification & Routing (doc-router)
+Document Classification & Routing (doc-router)
 
 An NLP system that reads the text of an incoming document, identifies its type and suggests the department that should receive it.
 
